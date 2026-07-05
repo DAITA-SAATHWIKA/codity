@@ -134,3 +134,18 @@ an actual deployment:
 - `sleep` — sleeps `payload.seconds` (demonstrates concurrent execution)
 - `flaky` — fails `payload.fail_rate` fraction of the time (demonstrates retries)
 - `always_fail` — always errors (demonstrates the dead letter queue)
+
+OUTPUT SS 
+<img width="950" height="425" alt="Screenshot 2026-07-05 172706" src="https://github.com/user-attachments/assets/46453a69-eada-4e9d-a462-cbd8f96f8c5a" />
+<img width="940" height="427" alt="Screenshot 2026-07-05 172657" src="https://github.com/user-attachments/assets/c54a0010-c98b-4bf9-a4b7-2d275a479c19" />
+<img width="941" height="422" alt="Screenshot 2026-07-05 172646" src="https://github.com/user-attachments/assets/29e22202-15c9-48df-9dde-7d44cd19ceea" />
+<img width="475" height="358" alt="Screenshot 2026-07-05 172630" src="https://github.com/user-attachments/assets/e7d1f6ef-f6a4-4d35-9a87-9aa53d0924ca" />
+<img width="422" height="283" alt="Screenshot 2026-07-05 172619" src="https://github.com/user-attachments/assets/e0336a7c-69a7-469a-be7c-6f8890f93930" />
+<img width="934" height="432" alt="Screenshot 2026-07-05 172611" src="https://github.com/user-attachments/assets/41e2cf0a-e14b-45ba-a66d-45bbecdfd29a" />
+<img width="953" height="439" alt="Screenshot 2026-07-05 172601" src="https://github.com/user-attachments/assets/60377895-6a1d-4387-b3fd-49b32cc5a205" />
+
+
+
+
+
+
