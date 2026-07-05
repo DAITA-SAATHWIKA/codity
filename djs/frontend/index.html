@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Scheduler — Control Room</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ============ AUTH SCREEN ============ -->
+<div id="auth-screen" class="auth-screen">
+  <div class="auth-card">
+    <div class="auth-brand">
+      <span class="brand-mark">▣</span>
+      <span class="brand-name">Scheduler</span>
+    </div>
+    <p class="auth-tagline">Distributed job scheduling — queues, workers, retries, dead letters.</p>
+
+    <div class="auth-tabs">
+      <button class="auth-tab active" data-tab="login">Sign in</button>
+      <button class="auth-tab" data-tab="register">Create organization</button>
+    </div>
+
+    <form id="login-form" class="auth-form">
+      <label>Email
+        <input type="email" name="email" required autocomplete="username" placeholder="you@company.com">
+      </label>
+      <label>Password
+        <input type="password" name="password" required autocomplete="current-password" placeholder="••••••••">
+      </label>
+      <button type="submit" class="btn btn-primary btn-block">Sign in</button>
+      <p class="auth-error" id="login-error"></p>
+    </form>
+
+    <form id="register-form" class="auth-form hidden">
+      <label>Organization name
+        <input type="text" name="org_name" required placeholder="Acme Corp">
+      </label>
+      <label>Email
+        <input type="email" name="email" required autocomplete="username" placeholder="you@company.com">
+      </label>
+      <label>Password
+        <input type="password" name="password" required minlength="8" autocomplete="new-password" placeholder="At least 8 characters">
+      </label>
+      <button type="submit" class="btn btn-primary btn-block">Create organization</button>
+      <p class="auth-error" id="register-error"></p>
+    </form>
+
+    <label class="api-base-row">
+      API base URL
+      <input type="text" id="api-base-input" placeholder="http://127.0.0.1:8000" value="http://127.0.0.1:8000">
+    </label>
+  </div>
+</div>
+
+<!-- ============ MAIN APP ============ -->
+<div id="app" class="app hidden">
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <span class="brand-mark">▣</span>
+      <span class="brand-name">Scheduler</span>
+    </div>
+    <nav class="nav">
+      <button class="nav-item active" data-view="overview"><span class="nav-icon">◆</span>Overview</button>
+      <button class="nav-item" data-view="queues"><span class="nav-icon">▤</span>Projects &amp; Queues</button>
+      <button class="nav-item" data-view="jobs"><span class="nav-icon">▶</span>Jobs</button>
+      <button class="nav-item" data-view="workers"><span class="nav-icon">◉</span>Workers</button>
+      <button class="nav-item" data-view="dlq"><span class="nav-icon">✕</span>Dead Letter Queue</button>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-chip">
+        <div class="user-avatar" id="user-avatar">?</div>
+        <div class="user-meta">
+          <div class="user-email" id="user-email">—</div>
+          <div class="user-role" id="user-role">—</div>
+        </div>
+      </div>
+      <button class="btn btn-ghost btn-block" id="logout-btn">Sign out</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <!-- ---------- OVERVIEW ---------- -->
+    <section id="view-overview" class="view active">
+      <header class="view-header">
+        <h1>Overview</h1>
+        <p class="view-sub">Live status across every queue in your organization.</p>
+      </header>
+
+      <div class="pipeline-card">
+        <div class="pipeline-title">Job pipeline <span class="live-dot"></span> live</div>
+        <div class="pipeline" id="pipeline-viz"></div>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div class="metric-label">Throughput (10 min)</div>
+          <div class="metric-value" id="m-throughput">—</div>
+          <div class="metric-sub">jobs completed</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Avg. duration</div>
+          <div class="metric-value" id="m-duration">—</div>
+          <div class="metric-sub">per completed job</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Active workers</div>
+          <div class="metric-value" id="m-workers">—</div>
+          <div class="metric-sub" id="m-workers-sub">of — total</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Queues</div>
+          <div class="metric-value" id="m-queues">—</div>
+          <div class="metric-sub">across all projects</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- QUEUES ---------- -->
+    <section id="view-queues" class="view">
+      <header class="view-header">
+        <h1>Projects &amp; Queues</h1>
+        <p class="view-sub">Organize work into projects, and projects into queues with their own concurrency and retry rules.</p>
+      </header>
+
+      <div class="split">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Projects</h2>
+            <button class="btn btn-sm btn-primary" id="new-project-btn">+ New project</button>
+          </div>
+          <div id="project-list" class="list"></div>
+        </div>
+
+        <div class="panel panel-wide">
+          <div class="panel-head">
+            <h2 id="queues-panel-title">Queues</h2>
+            <button class="btn btn-sm btn-primary" id="new-queue-btn" disabled>+ New queue</button>
+          </div>
+          <div id="queue-list" class="list"></div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:20px;">
+        <div class="panel-head">
+          <h2>Retry policies</h2>
+          <button class="btn btn-sm btn-primary" id="new-policy-btn">+ New policy</button>
+        </div>
+        <div id="policy-list" class="list"></div>
+      </div>
+    </section>
+
+    <!-- ---------- JOBS ---------- -->
+    <section id="view-jobs" class="view">
+      <header class="view-header">
+        <h1>Jobs</h1>
+        <p class="view-sub">Every job across every queue in your organization.</p>
+      </header>
+
+      <div class="toolbar">
+        <select id="job-status-filter">
+          <option value="">All statuses</option>
+          <option>SCHEDULED</option>
+          <option>QUEUED</option>
+          <option>CLAIMED</option>
+          <option>RUNNING</option>
+          <option>COMPLETED</option>
+          <option>FAILED</option>
+          <option>RETRYING</option>
+          <option>DEAD_LETTER</option>
+          <option>CANCELLED</option>
+        </select>
+        <select id="job-type-filter">
+          <option value="">All types</option>
+          <option>IMMEDIATE</option>
+          <option>DELAYED</option>
+          <option>SCHEDULED</option>
+          <option>RECURRING</option>
+          <option>BATCH</option>
+        </select>
+        <div class="spacer"></div>
+        <button class="btn btn-primary" id="new-job-btn">+ Submit job</button>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table" id="jobs-table">
+          <thead>
+            <tr><th>ID</th><th>Handler</th><th>Type</th><th>Status</th><th>Attempt</th><th>Queue</th><th>Created</th><th></th></tr>
+          </thead>
+          <tbody id="jobs-tbody"></tbody>
+        </table>
+      </div>
+      <div class="pager" id="jobs-pager"></div>
+    </section>
+
+    <!-- ---------- WORKERS ---------- -->
+    <section id="view-workers" class="view">
+      <header class="view-header">
+        <h1>Workers</h1>
+        <p class="view-sub">Every worker process that has registered against this scheduler.</p>
+      </header>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Status</th><th>Name</th><th>Load</th><th>Started</th><th>Last heartbeat</th></tr></thead>
+          <tbody id="workers-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ---------- DLQ ---------- -->
+    <section id="view-dlq" class="view">
+      <header class="view-header">
+        <h1>Dead Letter Queue</h1>
+        <p class="view-sub">Jobs that exhausted every retry attempt. Inspect, then re-queue or dismiss.</p>
+      </header>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Job</th><th>Reason</th><th>Attempts</th><th>Failed at</th><th>Status</th><th></th></tr></thead>
+          <tbody id="dlq-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ============ MODALS ============ -->
+<div id="modal-backdrop" class="modal-backdrop hidden">
+  <div class="modal" id="modal-project">
+    <h3>New project</h3>
+    <form id="project-form">
+      <label>Name <input type="text" name="name" required placeholder="e.g. Emails"></label>
+      <label>Description <input type="text" name="description" placeholder="optional"></label>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" data-close-modal>Cancel</button>
+        <button type="submit" class="btn btn-primary">Create</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="modal" id="modal-queue">
+    <h3>New queue</h3>
+    <form id="queue-form">
+      <label>Name <input type="text" name="name" required placeholder="e.g. welcome-emails"></label>
+      <div class="form-row">
+        <label>Priority <input type="number" name="priority" value="0"></label>
+        <label>Concurrency limit <input type="number" name="concurrency_limit" value="5" min="1"></label>
+      </div>
+      <label>Default retry policy
+        <select name="default_retry_policy_id" id="queue-policy-select"><option value="">None</option></select>
+      </label>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" data-close-modal>Cancel</button>
+        <button type="submit" class="btn btn-primary">Create</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="modal" id="modal-policy">
+    <h3>New retry policy</h3>
+    <form id="policy-form">
+      <label>Name <input type="text" name="name" required placeholder="e.g. default-exponential"></label>
+      <label>Strategy
+        <select name="strategy">
+          <option value="EXPONENTIAL">Exponential backoff</option>
+          <option value="LINEAR">Linear backoff</option>
+          <option value="FIXED">Fixed delay</option>
+        </select>
+      </label>
+      <div class="form-row">
+        <label>Base delay (s) <input type="number" name="base_delay_seconds" value="5" min="1"></label>
+        <label>Max delay (s) <input type="number" name="max_delay_seconds" value="3600" min="1"></label>
+      </div>
+      <label>Max retries <input type="number" name="max_retries" value="3" min="0"></label>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" data-close-modal>Cancel</button>
+        <button type="submit" class="btn btn-primary">Create</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="modal modal-wide" id="modal-job">
+    <h3>Submit a job</h3>
+    <form id="job-form">
+      <label>Queue
+        <select name="queue_id" id="job-queue-select" required></select>
+      </label>
+      <label>Job type
+        <select name="job_type" id="job-type-select">
+          <option value="IMMEDIATE">Immediate — run as soon as a worker is free</option>
+          <option value="DELAYED">Delayed — run after a fixed delay</option>
+          <option value="SCHEDULED">Scheduled — run at a specific time</option>
+          <option value="RECURRING">Recurring — run on a cron schedule</option>
+          <option value="BATCH">Batch — submit many payloads at once</option>
+        </select>
+      </label>
+      <label>Handler
+        <select name="handler">
+          <option value="echo">echo — returns the payload</option>
+          <option value="sum">sum — adds a list of numbers</option>
+          <option value="sleep">sleep — waits N seconds</option>
+          <option value="flaky">flaky — fails a % of the time</option>
+          <option value="always_fail">always_fail — always errors (for DLQ testing)</option>
+        </select>
+      </label>
+
+      <label id="field-delay" class="job-field hidden">Delay (seconds) <input type="number" name="delay_seconds" value="30" min="1"></label>
+      <label id="field-runat" class="job-field hidden">Run at (UTC) <input type="datetime-local" name="run_at"></label>
+      <label id="field-cron" class="job-field hidden">Cron expression <input type="text" name="cron_expression" placeholder="*/5 * * * *"></label>
+      <label id="field-name" class="job-field hidden">Schedule name <input type="text" name="name" placeholder="e.g. nightly-report"></label>
+      <label id="field-items" class="job-field hidden">Batch items (one JSON payload per line)
+        <textarea name="items" rows="4" placeholder='{"n": 1}&#10;{"n": 2}&#10;{"n": 3}'></textarea>
+      </label>
+
+      <label>Payload (JSON, optional)
+        <textarea name="payload" rows="3" placeholder='{"to": "user@example.com"}'></textarea>
+      </label>
+      <div class="form-row">
+        <label>Priority <input type="number" name="priority" value="0"></label>
+        <label>Max retries (override) <input type="number" name="max_retries" placeholder="use queue default"></label>
+      </div>
+      <label>Idempotency key (optional) <input type="text" name="idempotency_key" placeholder="prevents duplicate submissions"></label>
+
+      <p class="form-error" id="job-form-error"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" data-close-modal>Cancel</button>
+        <button type="submit" class="btn btn-primary">Submit job</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="modal modal-wide" id="modal-job-detail">
+    <div class="modal-head-row">
+      <h3 id="detail-title">Job detail</h3>
+      <button class="btn btn-ghost btn-sm" data-close-modal>✕</button>
+    </div>
+    <div id="detail-body"></div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="js/api.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
